@@ -24,9 +24,6 @@ export function login(username:string, password:string):Promise<JSON> {
                 // save the access and refresh tokens if good
                 localStorage.setItem("userAccessToken", body["access"])
                 localStorage.setItem("userRefreshToken", body["refresh"])
-
-                // console.log(localStorage.getItem("userAccessToken"))
-                // console.log(localStorage.getItem("userRefreshToken"))
             }
 
             body["status"] = res.status
@@ -36,40 +33,70 @@ export function login(username:string, password:string):Promise<JSON> {
     })
 }
 
-// export function refresh():Promise<JSON> {
+function refresh():Promise<boolean> {
+    // sometimes the access token needs to be refreshed, so when this is needed, we return a promise with whether the token was refreshed properly
+    const request: RequestInfo = new Request("/api/token/refresh/", {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body:JSON.stringify({
+            refresh:localStorage.getItem("userRefreshToken"),
+        })
+    })
+    
+    return fetch(request).then(res => {
+        if (res.status == 200){
+            res.json().then(data => {
+                localStorage.setItem("userAccessToken", data["access"])
+            })
 
-// }
+            return true;
+        }
 
-export function get(url:string, data:object):Promise<JSON> {
-    console.log("GET");
+        return false;
+    })
+}
+
+function req(method:string, url:string, data:object, end:boolean = false):Promise<JSON>{
     
     const request: RequestInfo = new Request("/api" + url, {
-        method: 'GET',
+        method: method,
+        headers:{
+            "Authorization": "Bearer " + localStorage.getItem("userAccessToken")
+        },
         body:JSON.stringify(data)
     })
     
     return fetch(request)
-        .then(res => res.json())
         .then(res => {
-            console.log(res);
-            return res
-        }
-    )
+            // 401 is "Unauthorized", which means the access token might have expired
+            if (res.status == 401){
+                if (end){
+                    // attempt refresh
+                    return refresh().then(success => {
+                        // if refresh is successful, we retry the action, otherwise we just return null
+                        if (success) {
+                            return req(method, url, data, true);
+                        }
+    
+                        return null;
+                    })
+                }
+                
+                // this would happen if end is true (so if the access token was expired 2 times or the endpoint came back as 401 2 times.)
+                return null;
+            }
+    
+            return res.json();
+        })
+}
+
+// the end functions for these just stop the function from trying to refresh the access token if it has expired
+export function get(url:string, data:object):Promise<JSON> {
+    return req("GET", url, data);
 }
 
 export function post(url:string, data:object):Promise<JSON> {
-    console.log("POST");
-
-    const request: RequestInfo = new Request("/api" + url, {
-        method: 'POST',
-        body:JSON.stringify(data)
-    })
-
-    return fetch(request)
-        .then(res => res.json())
-        .then(res => {
-            console.log(res);
-            return res
-        }
-    )
+    return req("POST", url, data);  
 }
