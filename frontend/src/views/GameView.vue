@@ -56,7 +56,7 @@ const submitWord = () => {
   if (userId != null){
     post("/models/players/" + userId + "/addWord/", {"word":word}).then((res) => {
       if (res.status != 200){
-        scores.value[word] = -1
+        scores.value[word] = 0
       }
       else{
         res.json().then((data) => {
@@ -150,7 +150,7 @@ get("/models/dayData/currentDay/").then((res) => {
             <ul v-if="guessedWords.length > 0" class="history-list">
               <li v-for="word in guessedWords.slice(-10).reverse()" :key="word" class="history-item">
                 <span class="item-text">{{ word }}</span>
-                <span :class="[scores[word]!=-1 ? 'item-points' : 'item-points-wrong']">{{ scores[word] == -1 ? "N/A" : "+" + scores[word]}}</span>
+                <span :class="[scores[word]!=0 ? 'item-points' : 'item-points-wrong']">{{ scores[word] == -1 ? "N/A" : "+" + scores[word]}}</span>
               </li>
             </ul>
             <p v-else class="empty-text">No words submitted yet. Start typing!</p>
