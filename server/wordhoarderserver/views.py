@@ -322,6 +322,146 @@ class BattleViewSet(viewsets.ViewSet):
         serializer = BattleSerializer(user)
         return Response(serializer.data)
 
+    @action(detail=False, methods=["POST"], url_path="new", url_name="new")
+    def make(self, request:Request):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        # create a new BattleInstance
+        newBI = BattleInstance()
+
+        newBI.host = player.id
+        newBI.playerUUIDs.append(player.id)
+        newBI.teams = {"blue":[player.id], "red":[]}
+
+        newBI.save()
+
+        return Response("New Battle Instance Created")
+
+    # function for a player to join a game
+    @action(detail=True, methods=["POST"], url_path="join", url_name="join")
+    def join(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        print(player)
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if  player.id in bI.playerUUIDs:
+            return Response("Player already joined this battle.", 418)
+        
+        bI.playerUUIDs.append(player.id)
+        bI.playerWords[player.id] = []
+
+        bI.save()
+
+        return Response("Player joined battle successfully.")
+    
+    # function for a player to leave a game
+    @action(detail=True, methods=["POST"], url_path="leave", url_name="leave")
+    def leave(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if not player.id in bI.playerUUIDs:
+            return Response("Player already joined this battle.", 418)
+        
+        bI.playerUUIDs.remove(player.id)
+
+        bI.save()
+
+        return Response("Player left battle successfully.")
+
+    # function for players to switch teams
+    @action(detail=True, methods=["POST"], url_path="setTeam", url_name="setTeam")
+    def setTeam(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if not player.id in bI.playerUUIDs and player.id != bI.host:
+            return Response("Player is not the host.", 400)
+
+        # get the team the player wants to go through through the data
+        team = request.data["team"]
+
+        bITeam = bI.teams[team]
+
+        if bITeam == None:
+            bI.teams[team] = [player.id]
+        else:
+            bI.teams[team].append(player.id)
+
+        bI.save()
+
+        return Response("Player changed to " + team + " successfully.")
+
+    # function for players to add a word to their teams list
+    @action(detail=True, methods=["POST"], url_path="addWord", url_name="addWord")
+    def addWord(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if not player.id in bI.playerUUIDs:
+            return Response("Player not in this battle.", 400)
+
+        bI.playerWords[player.id].append(request.data["word"])
+
+    # function to start game
+    @action(detail=True, methods=["POST"], url_path="start", url_name="start")
+    def start(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if not player.id in bI.playerUUIDs:
+            return Response("Player not in this battle.", 400)
+
+        bI.startTime = datetime.now()
+
+        bI.save()
+
+        return Response("Battle started successfully.")
+
+    # function to get battle scores
+    @action(detail=True, methods=["GET"], url_path="score", url_name="score")
+    def score(self, request:Request, pk=None):
+        # the player that calls for the battle scores really doesnt matter
+        bI = BattleInstance.objects.get(id=pk)
+
+        # make both a team score and a player score
+        teamScore = {}
+        playerScore = {}
+
+        for id in bI.playerWords:
+            pScore = 0
+
+            for word in bI.playerWords[id]:
+                pScore += score(word)
+
+            # add the score to the player score and team score
+            playerScore[id] = pScore
+
+            # find the players team
+            pTeam = None
+
+            for team in bI.teams:
+                if id in team:
+                    pTeam = team
+                    break
+
+            if pTeam != None:
+                teamScore[team] += pScore
+
+        return Response({"playerScores":playerScore, "teamScores":teamScore})
+
 @api_view(["POST"])
 @permission_classes([])
 @authentication_classes([])
