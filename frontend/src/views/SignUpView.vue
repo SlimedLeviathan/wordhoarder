@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { post } from "../components/serverHandler";
 
 const router = useRouter()
 
@@ -11,14 +12,48 @@ const password = ref('')
 const confirmPassword = ref('')
 
 const handleSignUpSubmit = () => {
+  let infoLabel = document.getElementById("register-info")
+
   if (password.value !== confirmPassword.value) {
-    alert('Passwords do not match!')
+    // alert('Passwords do not match!')
+
+    if (infoLabel != null){
+      infoLabel.innerText = "Passwords do not match." 
+    }
+
     return
   }
   
-  alert(`Account creation requested for: ${username.value}`)
-  // 註冊成功後，自動導向登入頁面
-  router.push('/login')
+  // alert(`Account creation requested for: ${username.value}`)
+
+  // Steven Changes - Send Post request to server
+  post("/models/players/", {
+    "username":username.value,
+    "password":password.value,
+    "email":email.value,
+  }).then((res) => {
+    // check if the response came back good
+    if (res != null){
+      if (res.status == 200){
+        // if status came back good, then we push the player to the login screen 
+        alert("User Successfully Created! Please log in.")
+
+        // 註冊成功後，自動導向登入頁面
+        router.push('/login')
+      }
+      else{
+        // otherwise, we tell them to try again, alongside the error message
+        if (infoLabel != null){
+          res.text().then((text) => {
+            // alert(text.substring(1,text.length-1) + "\nPlease try again.")
+
+            infoLabel.innerText = text.substring(1,text.length-1);
+          })
+        }
+      }
+    }
+  })
+
 }
 
 const goBackHome = () => {
@@ -66,6 +101,8 @@ const goReset = () => {
           <label for="confirmPassword">Confirm Password</label>
           <input type="password" id="confirmPassword" v-model="confirmPassword" placeholder="••••••••" required />
         </div>
+
+        <p id="register-info" style="color: rgb(225,0,0);"></p>
 
         <button type="submit" class="btn-submit">Register</button>
       </form>

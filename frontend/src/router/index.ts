@@ -5,6 +5,7 @@ import SignUpView from "../views/SignUpView.vue";
 import GameView from "../views/GameView.vue";
 import ResetView from "../views/ResetView.vue";
 import BattleView from "../views/BattleView.vue";
+import AccountView from "@/views/AccountView.vue";
 
 
 const routes = [
@@ -37,7 +38,12 @@ const routes = [
     path: "/battle",
     name: "battle",
     component: BattleView,
-  }
+  },
+  {
+    path: "/account",
+    name: "account",
+    component: AccountView,
+  },
 ];
 
 const router = createRouter({

@@ -2,12 +2,14 @@
 import { ref, computed } from 'vue'
 import TutorialModal from '../components/TutorialModal.vue'
 import { useRouter } from 'vue-router'
+import { get, post } from '@/components/serverHandler.ts'
 
 const router = useRouter()
 const goBackHome = () => {
   router.push('/')
 }
 
+let userId:number|null = null
 
 const showTutorial = ref(true)  // 控制是否顯示教學 Modal
 // 今日題目（固定字母池）
@@ -18,10 +20,11 @@ const currentInput = ref("")
 
 // 玩家成功猜對並提交的單字清單
 const guessedWords = ref<string[]>([])
+const scores = ref<{[id:string]: number}>({})
 
 // 計分邏輯（每個字母 10 分）
 const score = computed(() => {
-  return guessedWords.value.reduce((total, word) => total + word.length * 10, 0)
+  return guessedWords.value.reduce((total, word:string) => total + (scores.value[word]?scores.value[word]:0), 0)
 })
 
 // 處理單字提交
@@ -48,7 +51,61 @@ const submitWord = () => {
   // 通過驗證，加入清單
   guessedWords.value.push(word)
   currentInput.value = "" // 清空輸入框
+
+  // send the word to the backend to get saved
+  if (userId != null){
+    post("/models/players/" + userId + "/addWord/", {"word":word}).then((res) => {
+      if (res.status != 200){
+        scores.value[word] = -1
+      }
+      else{
+        res.json().then((data) => {
+          scores.value[word] = data["score"]
+        })
+      }
+    })
+  }
 }
+
+// Steven Updates
+// to start, get user information from the backend
+get("/models/players/").then((res) => {
+  res.json().then((users) => {
+    // now that we have the users data, we are able to repopulate this screen
+    let userData = users[0];
+
+    userId = userData["id"]
+    
+    // get the players score information
+    get("/models/players/" + userId + "/getScores/").then((res) => {
+      if (res.status == 200){
+        console.log(res)
+
+        res.json().then((data) => {
+          scores.value = {...data, ...scores.value}
+        })
+      }
+    })
+
+    for (var i in userData["currentList"]){
+      let word = userData["currentList"][i]
+      if (!guessedWords.value.includes(word)){
+        guessedWords.value.push(word)
+      }
+    }
+  })
+});
+
+// also get the current days information
+get("/models/dayData/currentDay/").then((res) => {
+  res.json().then((data) => {
+    console.log(data);
+
+    if (res.status == 200){
+      todaysPhrase.value = data["phrase"]
+    }
+  })
+})
 </script>
 
 <template>
@@ -91,9 +148,9 @@ const submitWord = () => {
           <h3>Guessed Words ({{ guessedWords.length }})</h3>
           <div class="history-list-wrapper">
             <ul v-if="guessedWords.length > 0" class="history-list">
-              <li v-for="word in guessedWords" :key="word" class="history-item">
+              <li v-for="word in guessedWords.slice(-10).reverse()" :key="word" class="history-item">
                 <span class="item-text">{{ word }}</span>
-                <span class="item-points">+{{ word.length * 10 }}</span>
+                <span :class="[scores[word]!=-1 ? 'item-points' : 'item-points-wrong']">{{ scores[word] == -1 ? "N/A" : "+" + scores[word]}}</span>
               </li>
             </ul>
             <p v-else class="empty-text">No words submitted yet. Start typing!</p>
@@ -257,5 +314,6 @@ const submitWord = () => {
 }
 .item-text { color: #ffffff; font-weight: 600; }
 .item-points { color: #4ade80; font-size: 0.9rem; font-weight: bold; }
+.item-points-wrong { color: #de4a4a; font-size: 0.9rem; font-weight: bold; }
 .empty-text { color: #475569; font-size: 0.9rem; text-align: center; margin-top: 40px; }
 </style>

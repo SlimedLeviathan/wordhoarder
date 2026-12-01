@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { login } from '@/components/serverHandler'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -10,16 +11,35 @@ const password = ref('')
 
 // 處理登入表單提交事件
 const handleLoginSubmit = () => {
+  let infoLabel = document.getElementById("login-info")
+
   if (!email.value || !password.value) {
-    alert('Please fill in all fields.')
+    // alert('Please fill in all fields.')
+
+    if (infoLabel != null){
+      infoLabel.innerText = "Please fill in all fields.";
+    }
+
     return
   }
   
   // 這裡之後可以寫您的 API 登入邏輯
-  alert(`Logging in with: ${email.value}`)
-  
-  // 登入成功後，通常會跳轉到遊戲主畫面
-  router.push('/game')
+  // alert(`Logging in with: ${email.value}`)
+
+  // Steven Code - Logging in
+  login(email.value, password.value).then((res) => {
+    // if status was good, we go to game screen
+    if (res["status"] == 200){
+      // 登入成功後，通常會跳轉到遊戲主畫面
+      router.push('/game')
+    }
+    else{
+      // otherwise, we add what the response said to the label
+      if (infoLabel != null){
+        infoLabel.innerText = res["detail"]
+      }
+    }
+  })
 }
 
 // 跳轉回首頁
@@ -49,14 +69,22 @@ const goReset = () => {
       <form @submit.prevent="handleLoginSubmit" class="login-form">
         <!-- Email 輸入欄位 -->
         <div class="input-group">
-          <label for="email">Email Address</label>
+          <label for="email">Username</label>
+          <input 
+            type="text" 
+            id="email"
+            v-model="email"
+            placeholder="YourUsername"
+            required
+          />
+          <!-- <label for="email">Email Address</label>
           <input 
             type="email" 
             id="email" 
             v-model="email" 
             placeholder="name@example.com" 
             required 
-          />
+          /> -->
         </div>
 
         <!-- 密碼輸入欄位 -->
@@ -66,10 +94,12 @@ const goReset = () => {
             type="password" 
             id="password" 
             v-model="password" 
-            placeholder="••••••••" 
-            required 
+            placeholder="••••••••"
+            required
           />
         </div>
+
+        <p id="login-info" style="color: rgb(225,0,0);"></p>
 
         <!-- 登入提交按鈕 -->
         <button type="submit" class="btn-submit">Sign In</button>

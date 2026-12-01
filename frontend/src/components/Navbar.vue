@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isLoggedIn } from './serverHandler';
+
 // 這裡可以加入路由導向邏輯
 </script>
 
@@ -11,9 +13,13 @@
     </div>
 
     <!-- 右側 選單 -->
-    <div class="nav-links">
+    <div class="nav-links" v-if="!isLoggedIn()">
       <a href="#login" class="nav-link">Login</a>
       <a href="#signup" class="nav-link">Sign Up</a>
+      <button class="help-btn">?</button>
+    </div>
+    <div class="nav-links" v-else>
+      <a href="#account" class="nav-link">Account</a>
       <button class="help-btn">?</button>
     </div>
   </nav>

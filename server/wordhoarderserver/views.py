@@ -1,3 +1,5 @@
+import collections
+
 from .models import Player, PlayerScore, DayData, BattleInstance
 from .serializers import PlayerSerializer, PlayerScoreSerializer, DayDataSerializer, BattleSerializer
 from rest_framework import viewsets
@@ -12,7 +14,34 @@ from rest_framework_simplejwt.tokens import AccessToken
 from datetime import datetime, timedelta
 from uuid import uuid4
 from email_validator import EmailNotValidError, validate_email
+import json
 
+# Opens the words_dictionary.json file and loads it into a dictionary called words.
+with open('wordhoarderserver/words_dictionary.json', 'r') as f:
+    dictionary = json.load(f)
+
+def score(word:str):
+    # this rewards the user for using longer words
+    score = len(word)-2
+
+    # this rewards the user for using less common letters
+    for char in word.lower():
+        if char in ['a', 'e', 'i', 'l', 'n', 'o', 'r', 's', 't', 'u']:
+            score += 1
+        elif char in ['d', 'g']:
+            score += 2
+        elif char in ['b', 'c', 'm', 'p']:
+            score += 3
+        elif char in ['f', 'h', 'v', 'w', 'y']:
+            score += 4
+        elif char in ['k']:
+            score += 5
+        elif char in ['j', 'x']:
+            score += 8
+        elif char in ['q', 'z']:
+            score += 10
+
+    return score
 
 class PlayerViewSet(viewsets.ViewSet):
     queryset = Player.objects.all()
@@ -117,7 +146,7 @@ class PlayerViewSet(viewsets.ViewSet):
         player = get_user(request)
 
         if player.id != int(pk):
-            return Response("Players can only delete themselves.", 400)
+            return Response("Players can only delete themselves.", 401)
 
         # get player, then delete them
         p = Player.objects.get(id=pk)
@@ -137,12 +166,93 @@ class PlayerViewSet(viewsets.ViewSet):
         user = get_user(request)
 
         if int(pk) != user.id:
-            return Response("Player ID did not match.")
+            return Response("Player ID did not match.", 401)
 
         # get player object
         player = Player.objects.get(id=pk)
 
         return newResetLink(player)
+
+    @action(detail=True, methods=["POST"], url_path="addWord", url_name="addWord")
+    def addWord(self, request:Request, pk=None):
+        # add the word to the players current list, if it fits the current phrase of the day, and isnt currently in the players list
+
+        # make sure the pk and the players auth are the same
+        self.perform_authentication(request)
+        
+        # get player from authenticator
+        user = get_user(request)
+
+        if int(pk) != user.id:
+            return Response("Player ID did not match.", 401)
+
+        # get word
+        word = request.data["word"].lower()
+
+        # check that the word if at least 3 letters long
+        if (len(word) < 3):
+            return Response("Word has to be at least 3 characters long.", 418)
+
+        # check that the word exists
+        if word.lower() not in dictionary:
+            return Response("Word is not in the english dictionary.", 418)
+
+        # check that the word fits with the current days phrase
+
+        # get current day
+        dayData = DayData.objects.get(date=datetime.now().date())
+        phrase = dayData.phrase.lower()
+
+        character_counts = collections.Counter([char for char in phrase if char != ' '])
+        input_chars = [char for char in word if char != ' ']
+
+        for char in word:
+            if char not in character_counts:
+                return Response("A character not in the phrase was entered.", status=418)
+            elif input_chars.count(char) > character_counts[char]:
+                return Response("A character was used more times that it appears in the phrase.", status=418)
+
+        # get player object
+        player = Player.objects.get(id=pk)
+
+        if len(player.currentList) == 0:
+            dayData.playerCount += 1
+            dayData.save() # increase the player count for today if this the players first day
+
+            player.streak += 1 # also increase the players streak
+
+        if not word in player.currentList:
+            player.currentList.append(word)
+
+        player.save()
+
+
+        # to make everything work nicely, we send the score after the word is checked
+        return Response({"status":"Accepted", "score":score(word)})
+
+    @action(detail=True, methods=["GET"], url_path="getScores", url_name="getScores")
+    def getScores(self, request:Request, pk=None):
+        # return an object of all of the words in the players list scored
+        
+        # make sure the pk and the players auth are the same
+        self.perform_authentication(request)
+        
+        # get player from authenticator
+        user = get_user(request)
+
+        if int(pk) != user.id:
+            return Response("Player ID did not match.", 401)
+
+        # get player object
+        player = Player.objects.get(id=pk)
+
+        # make the dict
+        scoreDict = {}
+
+        for word in player.currentList:
+            scoreDict.update({word:score(word)})
+
+        return Response(scoreDict)
 
 class PlayerScoreViewSet(viewsets.ViewSet):
     queryset = PlayerScore.objects.all()
@@ -169,6 +279,13 @@ class DayDataViewSet(viewsets.ViewSet):
     queryset = DayData.objects.all()
     serializer_class = DayDataSerializer
 
+    def get_permissions(self):
+        if self.action == "currentDay": # should allow anyone to get the current day
+            permission_classes = [AllowAny]
+        else:
+            permission_classes = [IsAuthenticated]
+        return [permission() for permission in permission_classes]
+
     def list(self, request:Request):
         queryset = DayData.objects.all()
         serializer = DayDataSerializer(queryset, many=True)
@@ -178,6 +295,16 @@ class DayDataViewSet(viewsets.ViewSet):
         queryset = DayData.objects.all()
         user = get_object_or_404(queryset, pk=pk)
         serializer = DayDataSerializer(user)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["GET"], url_path="currentDay", url_name="currentDay")
+    def getCurrentDay(self, request:Request):
+        queryset = DayData.objects.all()
+        user = get_object_or_404(queryset, date=datetime.now().date()) # get only the current day
+        serializer = DayDataSerializer(user)
+
+        # if the day does not exist, we should create one
+
         return Response(serializer.data)
 
 class BattleViewSet(viewsets.ViewSet):
