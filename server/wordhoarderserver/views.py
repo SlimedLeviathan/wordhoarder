@@ -344,9 +344,10 @@ class BattleViewSet(viewsets.ViewSet):
         # get player
         player = Player.objects.get(user = get_user(request))
 
-        print(player)
-
         bI = BattleInstance.objects.get(id=pk)
+
+        if bI.startTime != datetime.min:
+            return Response("Battle has already started, you cannot join at this time.", 418)
 
         if  player.id in bI.playerUUIDs:
             return Response("Player already joined this battle.", 418)
@@ -383,8 +384,11 @@ class BattleViewSet(viewsets.ViewSet):
 
         bI = BattleInstance.objects.get(id=pk)
 
-        if not player.id in bI.playerUUIDs and player.id != bI.host:
-            return Response("Player is not the host.", 400)
+        if bI.startTime != datetime.min:
+            return Response("Battle has already started, you cannot change your team now.", 418)
+
+        if not player.id in bI.playerUUIDs:
+            return Response("Player is not in the battle.", 400)
 
         # get the team the player wants to go through through the data
         team = request.data["team"]
@@ -408,6 +412,9 @@ class BattleViewSet(viewsets.ViewSet):
 
         bI = BattleInstance.objects.get(id=pk)
 
+        if bI.startTime + bI.battleDuration < datetime.now():
+            return Response("Battle has ended.", 418)
+
         if not player.id in bI.playerUUIDs:
             return Response("Player not in this battle.", 400)
 
@@ -416,15 +423,21 @@ class BattleViewSet(viewsets.ViewSet):
     # function to start game
     @action(detail=True, methods=["POST"], url_path="start", url_name="start")
     def start(self, request:Request, pk=None):
-        # get player
-        player = Player.objects.get(user = get_user(request))
+        # get time
+        time = datetime.now()
 
         bI = BattleInstance.objects.get(id=pk)
 
-        if not player.id in bI.playerUUIDs:
-            return Response("Player not in this battle.", 400)
+        if bI.startTime > time:
+            return Response("Battle has already started.", 418)
+        
+        # get player
+        player = Player.objects.get(user = get_user(request))
 
-        bI.startTime = datetime.now()
+        if not player.id in bI.playerUUIDs and player.id != bI.host:
+            return Response("Player is not the host.", 400)
+
+        bI.startTime = time
 
         bI.save()
 
