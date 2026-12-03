@@ -56,13 +56,11 @@ const submitWord = () => {
   if (userId != null){
     post("/models/players/" + userId + "/addWord/", {"word":word}).then((res) => {
       if (res.status != 200){
-        guessedWords.value = guessedWords.value.filter((value) => value != word)
+        scores.value[word] = 0
       }
       else{
         res.json().then((data) => {
           scores.value[word] = data["score"]
-
-          console.log(scores.value)
         })
       }
     })
@@ -152,7 +150,7 @@ get("/models/dayData/currentDay/").then((res) => {
             <ul v-if="guessedWords.length > 0" class="history-list">
               <li v-for="word in guessedWords.slice(-10).reverse()" :key="word" class="history-item">
                 <span class="item-text">{{ word }}</span>
-                <span class="item-points">+{{ scores[word] }}</span>
+                <span :class="[scores[word]!=0 ? 'item-points' : 'item-points-wrong']">{{ scores[word] == -1 ? "N/A" : "+" + scores[word]}}</span>
               </li>
             </ul>
             <p v-else class="empty-text">No words submitted yet. Start typing!</p>
@@ -316,5 +314,6 @@ get("/models/dayData/currentDay/").then((res) => {
 }
 .item-text { color: #ffffff; font-weight: 600; }
 .item-points { color: #4ade80; font-size: 0.9rem; font-weight: bold; }
+.item-points-wrong { color: #de4a4a; font-size: 0.9rem; font-weight: bold; }
 .empty-text { color: #475569; font-size: 0.9rem; text-align: center; margin-top: 40px; }
 </style>
