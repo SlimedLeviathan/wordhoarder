@@ -34,6 +34,7 @@ class DayData(models.Model):
     date:datetime = models.DateField()
     phrase:str = models.CharField()
     extraRules:str = models.JSONField()
+    mostWords:int = models.IntegerField()
     longestWord:str = models.CharField()
     creativeWord:str = models.CharField()
     wordCountData:dict[int,int] = models.JSONField()

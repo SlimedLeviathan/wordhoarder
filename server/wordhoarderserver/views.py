@@ -20,6 +20,9 @@ import json
 with open('wordhoarderserver/words_dictionary.json', 'r') as f:
     dictionary = json.load(f)
 
+with open('wordhoarderserver/common.json', 'r') as f:
+    commonWords = json.load(f)
+
 def score(word:str):
     # this rewards the user for using longer words
     score = len(word)-2
@@ -40,6 +43,9 @@ def score(word:str):
             score += 8
         elif char in ['q', 'z']:
             score += 10
+
+    if word.lower() not in commonWords:
+        score *= 2
 
     return score
 
