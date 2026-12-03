@@ -1,6 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser, Group
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # our database classes get defined here
 class Player(AbstractUser):
@@ -47,10 +47,11 @@ class DayData(models.Model):
         verbose_name_plural="Day Data"
 
 class BattleInstance(models.Model):
-    phrase:str = models.CharField()
-    extraRules:str = models.JSONField()
+    phrase:str = models.CharField(default="Two Knights Do Battle")
+    host:str = models.CharField(default="")
+    extraRules:str = models.JSONField(default={})
     startTime:datetime = models.DateTimeField()
-    battleDuration:datetime = models.DateTimeField()
-    playerUUIDs:list[str] = models.JSONField()
-    playerWords:dict[str,list[str]] = models.JSONField()
-    teams:dict[str,list[str]] = models.JSONField()
+    battleDuration:datetime = models.DateTimeField(default=timedelta(minutes=5))
+    playerUUIDs:list[str] = models.JSONField(default=[])
+    playerWords:dict[str,list[str]] = models.JSONField(default={})
+    teams:dict[str,list[str]] = models.JSONField(default={})

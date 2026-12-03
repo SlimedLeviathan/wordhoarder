@@ -49,6 +49,27 @@ def score(word:str):
 
     return score
 
+def checkWord(word:str, phrase:str):
+    # check that the word if at least 3 letters long
+    if (len(word) < 3):
+        return Response("Word has to be at least 3 characters long.", 418)
+
+    # check that the word exists
+    if word.lower() not in dictionary:
+        return Response("Word is not in the english dictionary.", 418)
+
+    # check that the word fits with the phrase
+    character_counts = collections.Counter([char for char in phrase if char != ' '])
+    input_chars = [char for char in word if char != ' ']
+
+    for char in word:
+        if char not in character_counts:
+            return Response("A character not in the phrase was entered.", status=418)
+        elif input_chars.count(char) > character_counts[char]:
+            return Response("A character was used more times that it appears in the phrase.", status=418)
+
+    return True
+
 class PlayerViewSet(viewsets.ViewSet):
     queryset = Player.objects.all()
     # authentication_classes=[]
@@ -195,28 +216,15 @@ class PlayerViewSet(viewsets.ViewSet):
         # get word
         word = request.data["word"].lower()
 
-        # check that the word if at least 3 letters long
-        if (len(word) < 3):
-            return Response("Word has to be at least 3 characters long.", 418)
-
-        # check that the word exists
-        if word.lower() not in dictionary:
-            return Response("Word is not in the english dictionary.", 418)
-
-        # check that the word fits with the current days phrase
-
         # get current day
         dayData = DayData.objects.get(date=datetime.now().date())
         phrase = dayData.phrase.lower()
 
-        character_counts = collections.Counter([char for char in phrase if char != ' '])
-        input_chars = [char for char in word if char != ' ']
+        # returns true if good, otherwise a response
+        wordCheck = checkWord(word, phrase)
 
-        for char in word:
-            if char not in character_counts:
-                return Response("A character not in the phrase was entered.", status=418)
-            elif input_chars.count(char) > character_counts[char]:
-                return Response("A character was used more times that it appears in the phrase.", status=418)
+        if wordCheck != True:
+            return wordCheck
 
         # get player object
         player = Player.objects.get(id=pk)
@@ -232,9 +240,8 @@ class PlayerViewSet(viewsets.ViewSet):
 
         player.save()
 
-
         # to make everything work nicely, we send the score after the word is checked
-        return Response({"status":"Accepted", "score":score(word)})
+        return Response({"score":score(word)})
 
     @action(detail=True, methods=["GET"], url_path="getScores", url_name="getScores")
     def getScores(self, request:Request, pk=None):
@@ -327,6 +334,172 @@ class BattleViewSet(viewsets.ViewSet):
         user = get_object_or_404(queryset, pk=pk)
         serializer = BattleSerializer(user)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["POST"], url_path="new", url_name="new")
+    def make(self, request:Request):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        # create a new BattleInstance
+        newBI = BattleInstance()
+
+        newBI.host = player.id
+        newBI.playerUUIDs.append(player.id)
+        newBI.teams = {"blue":[player.id], "red":[]}
+
+        newBI.save()
+
+        return Response("New Battle Instance Created")
+
+    # function for a player to join a game
+    @action(detail=True, methods=["POST"], url_path="join", url_name="join")
+    def join(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if bI.startTime != datetime.min:
+            return Response("Battle has already started, you cannot join at this time.", 418)
+
+        if  player.id in bI.playerUUIDs:
+            return Response("Player already joined this battle.", 418)
+        
+        bI.playerUUIDs.append(player.id)
+        bI.playerWords[player.id] = []
+
+        bI.save()
+
+        return Response("Player joined battle successfully.")
+    
+    # function for a player to leave a game
+    @action(detail=True, methods=["POST"], url_path="leave", url_name="leave")
+    def leave(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if not player.id in bI.playerUUIDs:
+            return Response("Player already joined this battle.", 418)
+        
+        bI.playerUUIDs.remove(player.id)
+
+        bI.save()
+
+        return Response("Player left battle successfully.")
+
+    # function for players to switch teams
+    @action(detail=True, methods=["POST"], url_path="setTeam", url_name="setTeam")
+    def setTeam(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if bI.startTime != datetime.min:
+            return Response("Battle has already started, you cannot change your team now.", 418)
+
+        if not player.id in bI.playerUUIDs:
+            return Response("Player is not in the battle.", 400)
+
+        # get the team the player wants to go through through the data
+        team = request.data["team"]
+
+        bITeam = bI.teams[team]
+
+        if bITeam == None:
+            bI.teams[team] = [player.id]
+        else:
+            bI.teams[team].append(player.id)
+
+        bI.save()
+
+        return Response("Player changed to " + team + " successfully.")
+
+    # function for players to add a word to their teams list
+    @action(detail=True, methods=["POST"], url_path="addWord", url_name="addWord")
+    def addWord(self, request:Request, pk=None):
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if bI.startTime + bI.battleDuration < datetime.now():
+            return Response("Battle has ended.", 418)
+
+        if not player.id in bI.playerUUIDs:
+            return Response("Player not in this battle.", 400)
+
+        word = request.data["word"]
+
+        # check word
+        wordCheck = checkWord(word, bI.phrase)
+
+        if wordCheck != True:
+            return wordCheck
+
+        bI.playerWords[player.id].append(word)
+
+        return Response({"score":score(word)})
+
+    # function to start game
+    @action(detail=True, methods=["POST"], url_path="start", url_name="start")
+    def start(self, request:Request, pk=None):
+        # get time
+        time = datetime.now()
+
+        bI = BattleInstance.objects.get(id=pk)
+
+        if bI.startTime == datetime.min:
+            return Response("Battle has not started yet.", 418)
+
+        if bI.startTime > time:
+            return Response("Battle has already started.", 418)
+        
+        # get player
+        player = Player.objects.get(user = get_user(request))
+
+        if not player.id in bI.playerUUIDs and player.id != bI.host:
+            return Response("Player is not the host.", 400)
+
+        bI.startTime = time
+
+        bI.save()
+
+        return Response("Battle started successfully.")
+
+    # function to get battle scores
+    @action(detail=True, methods=["GET"], url_path="score", url_name="score")
+    def score(self, request:Request, pk=None):
+        # the player that calls for the battle scores really doesnt matter
+        bI = BattleInstance.objects.get(id=pk)
+
+        # make both a team score and a player score
+        teamScore = {}
+        playerScore = {}
+
+        for id in bI.playerWords:
+            pScore = 0
+
+            for word in bI.playerWords[id]:
+                pScore += score(word)
+
+            # add the score to the player score and team score
+            playerScore[id] = pScore
+
+            # find the players team
+            pTeam = None
+
+            for team in bI.teams:
+                if id in team:
+                    pTeam = team
+                    break
+
+            if pTeam != None:
+                teamScore[team] += pScore
+
+        return Response({"playerScores":playerScore, "teamScores":teamScore})
 
 @api_view(["POST"])
 @permission_classes([])
