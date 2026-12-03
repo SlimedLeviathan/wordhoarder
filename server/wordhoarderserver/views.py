@@ -43,6 +43,27 @@ def score(word:str):
 
     return score
 
+def checkWord(word:str, phrase:str):
+    # check that the word if at least 3 letters long
+    if (len(word) < 3):
+        return Response("Word has to be at least 3 characters long.", 418)
+
+    # check that the word exists
+    if word.lower() not in dictionary:
+        return Response("Word is not in the english dictionary.", 418)
+
+    # check that the word fits with the phrase
+    character_counts = collections.Counter([char for char in phrase if char != ' '])
+    input_chars = [char for char in word if char != ' ']
+
+    for char in word:
+        if char not in character_counts:
+            return Response("A character not in the phrase was entered.", status=418)
+        elif input_chars.count(char) > character_counts[char]:
+            return Response("A character was used more times that it appears in the phrase.", status=418)
+
+    return True
+
 class PlayerViewSet(viewsets.ViewSet):
     queryset = Player.objects.all()
     # authentication_classes=[]
@@ -189,28 +210,15 @@ class PlayerViewSet(viewsets.ViewSet):
         # get word
         word = request.data["word"].lower()
 
-        # check that the word if at least 3 letters long
-        if (len(word) < 3):
-            return Response("Word has to be at least 3 characters long.", 418)
-
-        # check that the word exists
-        if word.lower() not in dictionary:
-            return Response("Word is not in the english dictionary.", 418)
-
-        # check that the word fits with the current days phrase
-
         # get current day
         dayData = DayData.objects.get(date=datetime.now().date())
         phrase = dayData.phrase.lower()
 
-        character_counts = collections.Counter([char for char in phrase if char != ' '])
-        input_chars = [char for char in word if char != ' ']
+        # returns true if good, otherwise a response
+        wordCheck = checkWord(word, phrase)
 
-        for char in word:
-            if char not in character_counts:
-                return Response("A character not in the phrase was entered.", status=418)
-            elif input_chars.count(char) > character_counts[char]:
-                return Response("A character was used more times that it appears in the phrase.", status=418)
+        if wordCheck != True:
+            return wordCheck
 
         # get player object
         player = Player.objects.get(id=pk)
@@ -226,9 +234,8 @@ class PlayerViewSet(viewsets.ViewSet):
 
         player.save()
 
-
         # to make everything work nicely, we send the score after the word is checked
-        return Response({"status":"Accepted", "score":score(word)})
+        return Response({"score":score(word)})
 
     @action(detail=True, methods=["GET"], url_path="getScores", url_name="getScores")
     def getScores(self, request:Request, pk=None):
@@ -418,7 +425,17 @@ class BattleViewSet(viewsets.ViewSet):
         if not player.id in bI.playerUUIDs:
             return Response("Player not in this battle.", 400)
 
-        bI.playerWords[player.id].append(request.data["word"])
+        word = request.data["word"]
+
+        # check word
+        wordCheck = checkWord(word, bI.phrase)
+
+        if wordCheck != True:
+            return wordCheck
+
+        bI.playerWords[player.id].append(word)
+
+        return Response({"score":score(word)})
 
     # function to start game
     @action(detail=True, methods=["POST"], url_path="start", url_name="start")
