@@ -428,6 +428,9 @@ class BattleViewSet(viewsets.ViewSet):
 
         bI = BattleInstance.objects.get(id=pk)
 
+        if bI.startTime == datetime.min:
+            return Response("Battle has not started yet.", 418)
+
         if bI.startTime > time:
             return Response("Battle has already started.", 418)
         
