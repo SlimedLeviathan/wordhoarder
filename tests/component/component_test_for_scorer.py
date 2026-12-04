@@ -91,6 +91,8 @@ def component_test_check_input(output_characters, user_input):
                 return
         valid_words.append(user_input)
 
+    return True # return to tell the tester that the word was accepted
+
 def scoreTest(v=False):
     global valid_words, verbose
 
@@ -105,10 +107,6 @@ def scoreTest(v=False):
             'cat', 'dog', 'chat', 'within', 'hate', 'yell']
 
     expected_scores = {
-        "apple":"invalid",
-        "is":"invalid",
-        "in":"invalid",
-        "dog":"invalid",
         "can":12,
         "yellow":32,
         "man":12,
@@ -123,13 +121,24 @@ def scoreTest(v=False):
         "yell":18,
     }
 
+    testsPassed = 0
+    totalTests = 0
+    
     for inp in inputs:
-        component_test_check_input(out, inp)
+        value = component_test_check_input(out, inp)
+        
+        if value == None:
+            totalTests += 1
+
+            if not inp in expected_scores:
+                testsPassed += 1
+
+            else:
+                Print(inp)
+
 
     Print("----------------------------------")
 
-    testsPassed = 0
-    totalTests = 0
 
     for word in valid_words:
         score = component_test_word_scorer(word)
