@@ -1,6 +1,8 @@
 import requests
 
 def authTest(verbose=False):
+    print("Running Auth Tests...")
+
     # helper print to stop verboseness
     def Print(text:str):
         if verbose:

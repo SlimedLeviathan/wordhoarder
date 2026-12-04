@@ -1,5 +1,7 @@
 This is the readme for the unit and component tests.
 
+*When running tests, make sure you are inside of the tests directory*
+
 # Table of Contents
 [Table of Contents](#table-of-contents)
 [Overview](#overview)

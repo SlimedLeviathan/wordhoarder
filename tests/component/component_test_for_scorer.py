@@ -94,6 +94,8 @@ def component_test_check_input(output_characters, user_input):
     return True # return to tell the tester that the word was accepted
 
 def scoreTest(v=False):
+    print("Running Score Tests...")
+
     global valid_words, verbose
 
     verbose = v
@@ -148,6 +150,8 @@ def scoreTest(v=False):
 
         if expected_scores[word] == score:
             testsPassed += 1
+
+    print("Score Tests Complete")
 
     return [testsPassed, totalTests]
 
