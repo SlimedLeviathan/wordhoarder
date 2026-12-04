@@ -33,13 +33,13 @@ class PlayerScore(models.Model):
 class DayData(models.Model):
     date:datetime = models.DateField()
     phrase:str = models.CharField()
-    extraRules:str = models.JSONField()
-    longestWord:str = models.CharField()
-    creativeWord:str = models.CharField()
-    wordCountData:dict[int,int] = models.JSONField()
-    longestScoreData:dict[int,int] = models.JSONField()
-    creativeScoreData:dict[int,int] = models.JSONField()
-    playerCount:int = models.IntegerField()
+    extraRules:str = models.JSONField(default={})
+    longestWord:str = models.CharField(default="")
+    creativeWord:str = models.CharField(default="")
+    wordCountData:dict[int,int] = models.JSONField(default={})
+    longestScoreData:dict[int,int] = models.JSONField(default={})
+    creativeScoreData:dict[int,int] = models.JSONField(default={})
+    playerCount:int = models.IntegerField(default=0)
 
     class Meta:
         verbose_name="Day Data"
@@ -47,9 +47,9 @@ class DayData(models.Model):
 
 class BattleInstance(models.Model):
     phrase:str = models.CharField()
-    extraRules:str = models.JSONField()
-    startTime:datetime = models.DateTimeField()
-    battleDuration:datetime = models.DateTimeField()
-    playerUUIDs:list[str] = models.JSONField()
-    playerWords:dict[str,list[str]] = models.JSONField()
-    teams:dict[str,list[str]] = models.JSONField()
+    extraRules:str = models.JSONField(default={})
+    startTime:datetime = models.DateTimeField(default=datetime.min)
+    battleDuration:datetime = models.DateTimeField(default=datetime.min)
+    playerUUIDs:list[str] = models.JSONField(default=[])
+    playerWords:dict[str,list[str]] = models.JSONField(default={})
+    teams:dict[str,list[str]] = models.JSONField(default={})

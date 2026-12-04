@@ -2,7 +2,7 @@
 # LAST EDITED: NOVEMBER 20 2026
 # ADAPTED FROM: https://benhoyt.com/writings/markov-chain/
 
-import json
+# import json
 import collections, random, os
 
 # 1) w1 and w2 used to collect the next words for the Markov Chain. The underscores show 
@@ -14,24 +14,20 @@ import collections, random, os
 #      catalyst is chosen randomly. NOTE: The catalyst must be a tuple of two words, e.g. 
 #      catalyst = 'We', 'left'.
 
-
 output_characters = []
 character_counts = {}
 dictionary = {}
 
-
-def phrase_generator():
-    w1 = w2 = '_'  
-    catalyst = ''
+def phrase_generator(catalyst = ""):
+    w1 = w2 = '_'
     possibilities = collections.defaultdict(list)
     file_name = 'dracula.txt'
-    #json_file = 'stupidstuff.json'
     number_of_words = 15
 
     # Checks to see if the file exists. If it does not, the program exits.
     if not os.path.isfile(file_name):
-        print(f'File {file_name} not found.\n')
-        exit()
+        print(f'Phrase Generator Error: File {file_name} not found.\n')
+        return ""
 
     # Builds the possibilities dictionary from file_name.
     with open(file_name, 'r') as f:
@@ -47,7 +43,7 @@ def phrase_generator():
     # Checks to see if the words in the catalyst is a key for the possibilities dictionary. 
     #   If not, catalyst = ''
     if catalyst != '' and catalyst not in possibilities:
-        print(f'Catalyst {catalyst} not found in {file_name}.\n')
+        print(f'Phrase Generator Warning: Catalyst {catalyst} not found in {file_name}. Defaulting to empty string.\n')
         catalyst = ''
 
 
@@ -84,51 +80,4 @@ def phrase_generator():
     #   appears in the output list.
     output_characters = [char for word in output for char in word if char != ' ']
 
-
-    # Print output as a string.
-    output_as_string = ' '.join(output)
-    print(output_as_string, '\n')
-
     return output_characters
-
-
-def check_input(output_characters):
-    word_valid = True
-    min_input_length = 3
-    character_counts = collections.Counter(output_characters)
-
-
-    # Opens the words_dictionary.json file and loads it into a dictionary called words.
-    with open('words_dictionary.json', 'r') as f:
-        dictionary = json.load(f)
-
-    # Takes input from user.
-    user_input = input("Enter a word: ")
-    input_characters = [char for char in user_input if char != ' ']
-
-    # Checks to see if the input is at least 3 characters long.
-    if len(input_characters) < min_input_length:
-        print("Please enter a word that is at least 3 characters long.\n")
-        return
-
-    # Checks to see if input is valid word.
-    if user_input.lower() not in dictionary:
-        print(f"{user_input} is not a word in the dictionary.")
-        word_valid = False
-        return
-
-    # Compares the characters in the user input to the characters in the output. If a character in the user input is 
-    #   not in the output, it prints that the word is invalid. If a character in the user input was used more times 
-    #   than it was in the output, it prints that the word is invalid. Else it is valid.
-    if word_valid:
-        for char in input_characters:
-            if char not in character_counts:
-                print(f"{user_input} has a character that is not in the phrase.\n")
-                return
-            elif input_characters.count(char) > character_counts[char]:
-                print(f"{user_input} has a character that is used more times than in the phrase.\n")
-                return
-        print(f"{user_input} is a valid word.\n")
-
-out = phrase_generator()
-check_input(out)

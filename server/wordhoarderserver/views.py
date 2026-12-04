@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 from email_validator import EmailNotValidError, validate_email
 import json
+from .markov_v1 import phrase_generator
 
 # Opens the words_dictionary.json file and loads it into a dictionary called words.
 with open('wordhoarderserver/words_dictionary.json', 'r') as f:
@@ -299,13 +300,21 @@ class DayDataViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=["GET"], url_path="currentDay", url_name="currentDay")
     def getCurrentDay(self, request:Request):
-        queryset = DayData.objects.all()
-        user = get_object_or_404(queryset, date=datetime.now().date()) # get only the current day
-        serializer = DayDataSerializer(user)
-
+        date = datetime.now().date()
+        day = DayData.objects.get(date=date)
+        
         # if the day does not exist, we should create one
+        if day == None:
+            newDay = DayData()
 
-        return Response(serializer.data)
+            newDay.phrase = phrase_generator()
+            newDay.date = date
+
+            newDay.save()
+
+            day = newDay
+
+        return Response(day)
 
 class BattleViewSet(viewsets.ViewSet):
     queryset = BattleInstance.objects.all()
