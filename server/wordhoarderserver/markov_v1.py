@@ -21,7 +21,7 @@ dictionary = {}
 def phrase_generator(catalyst = ""):
     w1 = w2 = '_'
     possibilities = collections.defaultdict(list)
-    file_name = 'dracula.txt'
+    file_name = 'wordhoarderserver/wordhoarder_text.txt'
     number_of_words = 15
 
     # Checks to see if the file exists. If it does not, the program exits.
@@ -30,8 +30,8 @@ def phrase_generator(catalyst = ""):
         return ""
 
     # Builds the possibilities dictionary from file_name.
-    with open(file_name, 'r') as f:
-        for line in f:
+    with open(file_name, 'r', encoding="utf-8") as f:
+        for line in f.readlines():
             for word in line.split():
                 possibilities[w1, w2].append(word)
                 w1, w2 = w2, word
@@ -75,9 +75,4 @@ def phrase_generator(catalyst = ""):
         else:
             break
 
-
-    # Turns the output list into a list of characters, excluding spaces. It then counts the number a character
-    #   appears in the output list.
-    output_characters = [char for word in output for char in word if char != ' ']
-
-    return output_characters
+    return output

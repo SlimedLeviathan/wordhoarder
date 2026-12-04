@@ -192,11 +192,11 @@ class PlayerViewSet(viewsets.ViewSet):
 
         date = datetime.now().date()
 
-        if player.lastDatePlayed.date() != date:
+        if player.lastDatePlayed != date:
             # make a new playerscore instance
             newScore = PlayerScore()
 
-            newScore.date = player.lastDatePlayed.date()
+            newScore.date = player.lastDatePlayed
             newScore.player = player
             newScore.wordCount = len(player.currentList)
 
@@ -223,7 +223,7 @@ class PlayerViewSet(viewsets.ViewSet):
             player.currentList = []
 
             # check for it the streak has ended
-            if date - player.lastDatePlayed.date() > 1:
+            if (date - player.lastDatePlayed).days > 1:
                 player.streak = 0
 
             player.save()
@@ -351,27 +351,34 @@ class DayDataViewSet(viewsets.ViewSet):
 
     def retrieve(self, request:Request, pk=None):
         queryset = DayData.objects.all()
-        user = get_object_or_404(queryset, pk=pk)
-        serializer = DayDataSerializer(user)
+        day = get_object_or_404(queryset, pk=pk)
+        serializer = DayDataSerializer(day)
         return Response(serializer.data)
 
     @action(detail=False, methods=["GET"], url_path="currentDay", url_name="currentDay")
     def getCurrentDay(self, request:Request):
         date = datetime.now().date()
-        day = DayData.objects.get(date=date)
+        dayCount = DayData.objects.filter(date=date).count()
         
         # if the day does not exist, we should create one
-        if day == None:
+        if dayCount == 0:
             newDay = DayData()
+            
+            phrase = phrase_generator()
 
-            newDay.phrase = phrase_generator()
+            print(phrase)
+
+            newDay.phrase = " ".join(phrase)
             newDay.date = date
 
             newDay.save()
 
-            day = newDay
+        queryset = DayData.objects.all()
+        day = get_object_or_404(queryset, date=date)
+        serializer = DayDataSerializer(day)
+        return Response(serializer.data)
 
-        return Response(day)
+        return Response(serializer.data)
 
 class BattleViewSet(viewsets.ViewSet):
     queryset = BattleInstance.objects.all()
