@@ -16,6 +16,7 @@ class Player(AbstractUser):
     resetPasswordExpire:datetime = models.DateTimeField(default=datetime.min)
     resetPasswordUsed:bool = models.BooleanField(default=True)
     currentList:list[str] = models.JSONField(default=list)
+    lastDatePlayed:datetime = models.DateField()
     streak:int = models.IntegerField(default=0)
     # tracking of score to player comes from the playerscore model keeping the player id
 

@@ -21,26 +21,33 @@ from .markov_v1 import phrase_generator
 with open('wordhoarderserver/words_dictionary.json', 'r') as f:
     dictionary = json.load(f)
 
+def creativeScore(word:str):
+    cScore = 0
+
+    for char in word.lower():
+        if char in ['a', 'e', 'i', 'l', 'n', 'o', 'r', 's', 't', 'u']:
+            cScore += 1
+        elif char in ['d', 'g']:
+            cScore += 2
+        elif char in ['b', 'c', 'm', 'p']:
+            cScore += 3
+        elif char in ['f', 'h', 'v', 'w', 'y']:
+            cScore += 4
+        elif char in ['k']:
+            cScore += 5
+        elif char in ['j', 'x']:
+            cScore += 8
+        elif char in ['q', 'z']:
+            cScore += 10
+
+    return cScore
+
 def score(word:str):
     # this rewards the user for using longer words
     score = len(word)-2
 
     # this rewards the user for using less common letters
-    for char in word.lower():
-        if char in ['a', 'e', 'i', 'l', 'n', 'o', 'r', 's', 't', 'u']:
-            score += 1
-        elif char in ['d', 'g']:
-            score += 2
-        elif char in ['b', 'c', 'm', 'p']:
-            score += 3
-        elif char in ['f', 'h', 'v', 'w', 'y']:
-            score += 4
-        elif char in ['k']:
-            score += 5
-        elif char in ['j', 'x']:
-            score += 8
-        elif char in ['q', 'z']:
-            score += 10
+    score += creativeScore(word)
 
     return score
 
@@ -72,6 +79,8 @@ class PlayerViewSet(viewsets.ViewSet):
 
             elif isinstance(a, JWTAuthentication):
                 user = a.get_user(request.auth)
+
+                self.checkNewDay(Player.objects.get(id=user.id))
 
         queryset = None
 
@@ -129,6 +138,8 @@ class PlayerViewSet(viewsets.ViewSet):
         if player.id != int(pk):
             return Response("Players are only allowed to get their own data.", 401)
 
+        self.checkNewDay(Player.objects.get(id=user.id))
+
         queryset = Player.objects.all()
         user = get_object_or_404(queryset, pk=pk)
         serializer = PlayerSerializer(user)
@@ -174,6 +185,49 @@ class PlayerViewSet(viewsets.ViewSet):
 
         return newResetLink(player)
 
+    def checkNewDay(self, player:Player):
+        # this function is a helper function that checks for if the last day the player played is different from the current day
+        # if so, it creates a new player score instance for the players current information, and then resets the players current information
+        # it also resets the streak if the time since the last day has been greater than 1 day
+
+        date = datetime.now().date()
+
+        if player.lastDatePlayed.date() != date:
+            # make a new playerscore instance
+            newScore = PlayerScore()
+
+            newScore.date = player.lastDatePlayed.date()
+            newScore.player = player
+            newScore.wordCount = len(player.currentList)
+
+            prevCreativeScore = 0
+            prevLongestCScore = 0
+
+            # find more creative and longest word
+            for word in player.currentList:
+                cScore = creativeScore(word)
+
+                # get the longest word, but also favor better creative scores
+                if len(newScore.longestWord) < len(word) or (len(newScore.longestWord) == len(word) and prevLongestCScore < cScore):
+                    newScore.longestWord = word
+                    prevLongestCScore = cScore
+
+                if prevCreativeScore < cScore:
+                    newScore.creativeWord = word
+                    prevCreativeScore = cScore
+
+            newScore.save()
+
+            # reset players information
+            player.lastDatePlayed = date
+            player.currentList = []
+
+            # check for it the streak has ended
+            if date - player.lastDatePlayed.date() > 1:
+                player.streak = 0
+
+            player.save()
+
     @action(detail=True, methods=["POST"], url_path="addWord", url_name="addWord")
     def addWord(self, request:Request, pk=None):
         # add the word to the players current list, if it fits the current phrase of the day, and isnt currently in the players list
@@ -186,6 +240,8 @@ class PlayerViewSet(viewsets.ViewSet):
 
         if int(pk) != user.id:
             return Response("Player ID did not match.", 401)
+
+        self.checkNewDay(Player.objects.get(id=user.id))
 
         # get word
         word = request.data["word"].lower()
@@ -227,7 +283,6 @@ class PlayerViewSet(viewsets.ViewSet):
 
         player.save()
 
-
         # to make everything work nicely, we send the score after the word is checked
         return Response({"status":"Accepted", "score":score(word)})
 
@@ -246,6 +301,8 @@ class PlayerViewSet(viewsets.ViewSet):
 
         # get player object
         player = Player.objects.get(id=pk)
+
+        self.checkNewDay(player)
 
         # make the dict
         scoreDict = {}
