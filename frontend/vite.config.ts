@@ -15,6 +15,9 @@ export default ({ mode }:{ mode:string }) => {
       vue(),
       vueDevTools(),
     ],
+    test:{
+      environment: 'jsdom',
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
