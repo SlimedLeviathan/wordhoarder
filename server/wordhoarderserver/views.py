@@ -363,10 +363,8 @@ class DayDataViewSet(viewsets.ViewSet):
         # if the day does not exist, we should create one
         if dayCount == 0:
             newDay = DayData()
-            
-            phrase = phrase_generator()
 
-            print(phrase)
+            phrase = phrase_generator()
 
             newDay.phrase = " ".join(phrase)
             newDay.date = date

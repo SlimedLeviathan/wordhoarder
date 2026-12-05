@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import GameView from '../views/GameView.vue'
+import GameView from '../../views/GameView.vue'
 import { get, post } from '@/components/serverHandler.ts'
 
 // 1. 模擬 vue-router 的 useRouter

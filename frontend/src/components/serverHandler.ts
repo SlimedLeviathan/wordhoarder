@@ -7,13 +7,13 @@ export function isLoggedIn(){
     return localStorage.getItem(accessKey) != null;
 }
 
-export function login(username:string, password:string):Promise<any> {
+export function login(username:string, password:string, prefix:string="/api"):Promise<any> {
     // whenever we login, we send the server the users username and password, then get back a access and refresh token
 
     // we should save both, and use the access token to authorize the user
     // refresh token refreshes the access token when it expires
 
-    const request: RequestInfo = new Request("/api/token/obtain/", {
+    const request: RequestInfo = new Request(prefix + "/token/obtain/", {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -66,7 +66,7 @@ function refresh():Promise<boolean> {
 }
 
 // the end parameters for this just stop the function from trying to refresh the access token if it has expired
-function req(method:string, url:string, data:object|null, end:boolean = false):Promise<Response>{
+function req(method:string, url:string, data:object|null, end:boolean = false, prefix:string="/api"):Promise<Response>{
     // check if the userAuthToken exists, and if so, add it to the headers
     let headers:HeadersInit = {
         'Content-Type': 'application/json'
@@ -81,14 +81,14 @@ function req(method:string, url:string, data:object|null, end:boolean = false):P
     let request: RequestInfo;
 
     if (data != null && data != undefined){
-        request = new Request("/api" + url, {
+        request = new Request(prefix + url, {
             method:method,
             headers:headers,
             body:JSON.stringify(data)
         })
     }
     else{
-        request = new Request("/api" + url, {
+        request = new Request(prefix + url, {
             method:method,
             headers:headers,
         })
@@ -124,12 +124,12 @@ function req(method:string, url:string, data:object|null, end:boolean = false):P
 }
 
 // helper functions that abstract away the end parameter and the method
-export function get(url:string):Promise<Response> {
-    return req("GET", url, null);
+export function get(url:string, prefix:string = "/api"):Promise<Response> {
+    return req("GET", url, null, false, prefix);
 }
 
-export function post(url:string, data:object = {}):Promise<Response> {
-    return req("POST", url, data);  
+export function post(url:string, data:object = {}, prefix:string = "/api"):Promise<Response> {
+    return req("POST", url, data, false, prefix);  
 }
 
 // helper function to sign out easily

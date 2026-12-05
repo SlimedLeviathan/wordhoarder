@@ -73,3 +73,12 @@ This includes:
 
 ### Word Validation and Scoring
 This tests whether the word validation and word scoring work together properly. If a word is valid, it is scored. If it is not valid, it should not be passed to the scoring function.
+
+### Frontend Input Test
+To run the tests on the frontend, all you have to do is run:
+
+```
+npx vitest
+```
+
+This component test tests to make sure that the submit button accurately blocks invalid word input and duplicate words.

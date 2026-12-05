@@ -57,11 +57,11 @@ const handleBattleNow = () => {
 
       <!-- 按鈕區塊 -->
       <div class="cta-buttons">
-        <button class="btn-play" @click="handlePlayNow">Play Now</button>
-        <button class="btn-play" @click="handleBattleNow">Battle Now</button>
+        <button id="playBtn" class="btn-play" @click="handlePlayNow">Play Now</button>
+        <button id="battleBtn" class="btn-play" @click="handleBattleNow">Battle Now</button>
         <div class="auth-buttons">
-          <button class="btn-secondary" @click="handleLogin">Login</button>
-          <button class="btn-secondary" @click="handleSignUp">Sign Up</button>
+          <button id="loginBtn" class="btn-secondary" @click="handleLogin">Login</button>
+          <button id="signupBtn" class="btn-secondary" @click="handleSignUp">Sign Up</button>
         </div>
       </div>
     </main>
