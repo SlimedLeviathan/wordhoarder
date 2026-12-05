@@ -1,51 +1,56 @@
-from datetime import datetime
-from types import SimpleNamespace
+from datetime import date
 
-from django.test import TestCase
-from rest_framework.test import APIClient
-
-from .models import DayData
+import requests
 
 
-class DailyPhraseComponentTest(TestCase):
-    def setUp(self):
-        self.client = APIClient()
-        # The currentDay action currently falls through to IsAuthenticated in
-        # DayDataViewSet.get_permissions(), so authenticate this test client.
-        self.client.force_authenticate(
-            user=SimpleNamespace(is_authenticated=True, pk=1)
-        )
-        self.url = "/models/dayData/currentDay/"
-        self.today = datetime.now().date()
+URL = "http://localhost:8000"
+CURRENT_DAY_URL = URL + "/models/dayData/currentDay/"
 
-    def test_current_day_generates_and_saves_phrase(self):
-        """A first request generates a phrase and persists today's DayData."""
-        self.assertFalse(DayData.objects.filter(date=self.today).exists())
+first_response = requests.get(CURRENT_DAY_URL, timeout=10)
 
-        response = self.client.get(self.url)
+assert first_response.status_code == 200, (
+    "Could not retrieve the current day's data. "
+    f"Status: {first_response.status_code}; response: {first_response.text}"
+)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(DayData.objects.filter(date=self.today).count(), 1)
+first_day = first_response.json()
 
-        saved_day = DayData.objects.get(date=self.today)
-        self.assertTrue(saved_day.phrase.strip())
+required_fields = {"id", "date", "phrase"}
+assert required_fields.issubset(first_day.keys()), (
+    "The current-day response is missing required fields. "
+    f"Received: {list(first_day.keys())}"
+)
 
-        # The API response should be the serialized database record.
-        self.assertEqual(response.data["id"], saved_day.id)
-        self.assertEqual(response.data["date"], self.today.isoformat())
-        self.assertEqual(response.data["phrase"], saved_day.phrase)
+assert first_day["id"] is not None, "The DayData response has no ID."
+assert first_day["date"] == date.today().isoformat(), (
+    "The API did not return today's DayData record. "
+    f"Received date: {first_day['date']}"
+)
+assert isinstance(first_day["phrase"], str) and first_day["phrase"].strip(), (
+    "The current day's phrase is missing or empty."
+)
 
-    def test_repeated_request_reuses_existing_daily_phrase(self):
-        """A second request on the same day must not create another phrase."""
-        first_response = self.client.get(self.url)
+print("Current day's data was retrieved successfully.")
+print("Phrase:", first_day["phrase"])
 
-        self.assertEqual(first_response.status_code, 200)
-        first_phrase = first_response.data["phrase"]
-        first_day_id = first_response.data["id"]
+second_response = requests.get(CURRENT_DAY_URL, timeout=10)
 
-        second_response = self.client.get(self.url)
+assert second_response.status_code == 200, (
+    "The second current-day request failed. "
+    f"Status: {second_response.status_code}; response: {second_response.text}"
+)
 
-        self.assertEqual(second_response.status_code, 200)
-        self.assertEqual(second_response.data["id"], first_day_id)
-        self.assertEqual(second_response.data["phrase"], first_phrase)
-        self.assertEqual(DayData.objects.filter(date=self.today).count(), 1)
+second_day = second_response.json()
+
+assert second_day["id"] == first_day["id"], (
+    "The second request returned a different DayData record."
+)
+assert second_day["date"] == first_day["date"], (
+    "The date changed between consecutive current-day requests."
+)
+assert second_day["phrase"] == first_day["phrase"], (
+    "The phrase changed between consecutive current-day requests."
+)
+
+print("Repeated request returned the same saved daily phrase.")
+print("DayData Component Test Passed!")

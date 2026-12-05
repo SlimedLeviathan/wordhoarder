@@ -84,16 +84,16 @@ describe('Landing Page', () => {
     })
 
     // get user id
-    let userId = await fetch(new Request(apiUrl + "/models/players/", {
-            method:"GET",
-            "headers":{
-                "Authorization":"Bearer " + localStorage.getItem("userAccessToken")
-            }
-        })).then((res) => {
-            return res.json().then((body) => {
-                return body[0]["id"]
-            })
-        })
+    // let userId = await fetch(new Request(apiUrl + "/models/players/", {
+    //         method:"GET",
+    //         "headers":{
+    //             "Authorization":"Bearer " + localStorage.getItem("userAccessToken")
+    //         }
+    //     })).then((res) => {
+    //         return res.json().then((body) => {
+    //             return body[0]["id"]
+    //         })
+    //     })
 
     const wrapper = mount(GameView, {
         global: {

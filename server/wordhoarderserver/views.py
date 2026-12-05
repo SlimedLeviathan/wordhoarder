@@ -359,7 +359,8 @@ class DayDataViewSet(viewsets.ViewSet):
     serializer_class = DayDataSerializer
 
     def get_permissions(self):
-        if self.action == "currentDay": # should allow anyone to get the current day
+        print(self.action)
+        if self.action == "getCurrentDay": # should allow anyone to get the current day
             permission_classes = [AllowAny]
         else:
             permission_classes = [IsAuthenticated]
